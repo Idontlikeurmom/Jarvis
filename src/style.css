@@ -47,3 +47,5 @@ h1{letter-spacing:-.04em}
 footer{position:relative;z-index:1;border-top-color:var(--line);background:#050a12aa}
 @media(max-width:900px){.layout aside{padding:22px 18px}.desktop{padding:18px}}
 @media(max-width:560px){.galaxy-topline>span{font-size:7px}.gesture{font-size:8px;padding:7px 9px}.gesture-status{left:10px;right:10px;justify-content:center;bottom:10px}.desktop{padding:14px;border-radius:17px}.layout aside{border-radius:17px}}
+
+.gesture-status>div{display:flex;flex-direction:column;gap:3px}.gesture-status b{font:inherit;font-weight:500}.gesture-status small{font:8px 'DM Mono';letter-spacing:0;color:#6f9bb2}
