@@ -59,7 +59,21 @@ app.post('/api/assistant/chat',route(async(q,s)=>{
  const data=await response.json();if(!response.ok)return s.status(response.status).json({error:data?.error?.message||'Gemini request failed.'});
  s.json({text:data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('')||''});
 }));
-app.get('/api/tts/status',(_q,s)=>s.json({configured:!!process.env.FISHAUDIO_API_KEY,provider:'Fish Audio',message:'The key is detected. Connect the project voice/model settings to the Fish Audio adapter before enabling speech output.'}));
+app.get('/api/tts/status',(_q,s)=>s.json({configured:!!process.env.FISHAUDIO_API_KEY,provider:'Fish Audio',model:'s3-pro'}));
+app.post('/api/tts/speak',route(async(q,s)=>{
+ const text=String(q.body?.text||'').trim();
+ if(!text)return s.status(400).json({error:'Text is required.'});
+ if(!process.env.FISHAUDIO_API_KEY)return s.status(503).json({error:'Add your FISHAUDIO_API_KEY to .env to enable speech.'});
+ const response=await fetch('https://api.fish.audio/v1/tts',{
+  method:'POST',
+  headers:{Authorization:'Bearer '+process.env.FISHAUDIO_API_KEY,'Content-Type':'application/json','model':'s3-pro'},
+  body:JSON.stringify({text,format:'mp3'})
+ });
+ if(!response.ok){const detail=await response.text();return s.status(response.status).json({error:detail||'Fish Audio speech generation failed.'});}
+ s.setHeader('Content-Type',response.headers.get('content-type')||'audio/mpeg');
+ s.setHeader('Cache-Control','no-store');
+ s.send(Buffer.from(await response.arrayBuffer()));
+}));
 app.get('/api/location/config',(_q,s)=>s.json({city:process.env.JARVIS_CITY||null}));
 app.get('/api/weather',route(async(_q,s)=>{
  const city=String(process.env.JARVIS_CITY||'').trim();if(!city)return s.status(503).json({error:'Set JARVIS_CITY in .env to enable local weather.'});
