@@ -44,6 +44,11 @@ app.post('/api/fs/open',route(async(q,s)=>{
  const args=process.platform==='win32'?['/c','start','',target]:[target];
  const child=spawn(cmd,args,{detached:true,stdio:'ignore',windowsHide:true});child.unref();s.json({ok:true});
 }));
+app.get('/api/apps/list',(_q,s)=>{
+ let allow={};try{allow=JSON.parse(process.env.APP_ALLOWLIST_JSON||'{}');}catch{}
+ const apps=Object.entries(allow).filter(([name,exe])=>name.trim()&&typeof exe==='string'&&exe.trim()).map(([name])=>name).sort((a,b)=>a.localeCompare(b));
+ s.json({apps});
+});
 app.post('/api/apps/open',(q,s)=>{
  let allow={};try{allow=JSON.parse(process.env.APP_ALLOWLIST_JSON||'{}');}catch{}
  const name=String(q.body?.name||'').toLowerCase();const executable=allow[name];
