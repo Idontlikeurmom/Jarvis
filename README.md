@@ -46,6 +46,15 @@ APP_ALLOWLIST_JSON={"notepad":"C:\\\\Windows\\\\System32\\\\notepad.exe","calcul
 
 Approved apps appear in the **APPROVED APPS** row. You can also say or type `open app notepad`. Jarvis will refuse apps that are not in your allowlist; it does not execute arbitrary shell commands.
 
+## Holographic desktop controls
+
+- Enable **hand control** and allow camera access to use hand gestures.
+- Point your index finger at a galaxy node to highlight it.
+- Bring your thumb and index fingertip close together (pinch) to open the highlighted folder or file. Folders navigate inside Jarvis; files use the configured local file opener.
+- Use a wider pinch distance to control zoom; release your pinch to stop zooming.
+- You can still use mouse drag, scroll, and double-click. Disable hand control to stop the camera.
+- Hand landmarks are processed in your browser; the app does not send webcam video to the Jarvis server.
+
 ## Install and run
 
 Requirements: Windows 10/11, Node.js 20+, and npm.
