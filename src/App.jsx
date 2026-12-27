@@ -2,7 +2,7 @@ import{useEffect,useRef,useState}from'react';
 import*as THREE from'three';
 import{Activity,AudioLines,ChevronLeft,Folder,FolderOpen,Mic,MicOff,Plus,Send,Settings2,Sparkles,CloudSun,Clock3,X,File}from'lucide-react';
 function Galaxy({entries,onEnter,onOpen}){
- const mount=useRef(null),video=useRef(null),control=useRef({}),[gestureOn,setGestureOn]=useState(false),[gestureStatus,setGestureStatus]=useState('Camera off'),[handPose,setHandPose]=useState(null),[pointedName,setPointedName]=useState('');
+ const mount=useRef(null),video=useRef(null),control=useRef({}),[gestureOn,setGestureOn]=useState(false),[gestureStatus,setGestureStatus]=useState('Camera off'),[handPoses,setHandPoses]=useState([]),[pinchStates,setPinchStates]=useState([]),[pointedName,setPointedName]=useState('');
  useEffect(()=>{
   if(!mount.current)return;
   const scene=new THREE.Scene();scene.background=new THREE.Color('#050914');
@@ -38,70 +38,54 @@ function Galaxy({entries,onEnter,onOpen}){
    if(video.current){video.current.srcObject=stream;await video.current.play()}
    const vision=await import('@mediapipe/tasks-vision');
    const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');
-   detector=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.58,minHandPresenceConfidence:.55,minTrackingConfidence:.55});
-   setGestureStatus('Show one or two hands to control the galaxy');
+   const modelAssetPath='https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task';
+   const options={baseOptions:{modelAssetPath},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.5,minHandPresenceConfidence:.5,minTrackingConfidence:.5};
+   try{detector=await vision.HandLandmarker.createFromOptions(fileset,{...options,baseOptions:{...options.baseOptions,delegate:'GPU'}})}catch(gpuError){console.warn('Jarvis hand tracker: GPU unavailable, falling back to CPU.',gpuError);detector=await vision.HandLandmarker.createFromOptions(fileset,{...options,baseOptions:{...options.baseOptions,delegate:'CPU'}})}
+   setGestureStatus('HAND TRACKER READY · SHOW BOTH HANDS');
    const loop=now=>{
     if(stopped)return;frame=requestAnimationFrame(loop);
     if(!video.current||video.current.readyState<2||now-lastTime<32)return;lastTime=now;
-    const result=detector.detectForVideo(video.current,now),hands=result.landmarks||[],labels=result.handedness||[],ctrl=control.current;
-    if(!hands.length||!ctrl.group){lastNavPoint=null;wasPinching=false;if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1);hovered=null}setPointedName('');setHandPose(null);setGestureStatus('Show one or two hands to control the galaxy');return}
+    let result;
+    try{result=detector.detectForVideo(video.current,now)}catch(detectError){console.error('Jarvis hand detection failed:',detectError);setGestureStatus('HAND TRACKING ERROR · CHECK CONSOLE');return}
+    const hands=result.landmarks||[],labels=result.handednesses||result.handedness||[],ctrl=control.current;
+    if(!hands.length||!ctrl.group){lastNavPoint=null;wasPinching=false;if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1);hovered=null}setPointedName('');setHandPoses([]);setPinchStates([]);setGestureStatus('SHOW YOUR HANDS IN FRONT OF THE CAMERA');return}
     const labelAt=i=>labels[i]?.[0]?.categoryName||labels[i]?.[0]?.category_name||'';
     const rightIndex=hands.findIndex((_,i)=>labelAt(i)==='Right');
     const leftIndex=hands.findIndex((_,i)=>labelAt(i)==='Left');
-    // With two hands, the right hand navigates and the left hand points/selects.
-    // With one hand, keep the original combined controls available.
     const navHand=hands.length>1?(rightIndex>=0?hands[rightIndex]:hands[0]):hands[0];
     const selectHand=hands.length>1?(leftIndex>=0?hands[leftIndex]:hands.find((_,i)=>i!==(rightIndex>=0?rightIndex:0))||hands[0]):hands[0];
-    const navIndex=navHand[8];
-    const index=selectHand[8],thumb=selectHand[4];
-    setHandPose(selectHand.map(p=>({x:p.x,y:p.y})));
-    if(hands.length>1){
-     if(lastNavPoint){const mx=navIndex.x-lastNavPoint.x,my=navIndex.y-lastNavPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
-     lastNavPoint={x:navIndex.x,y:navIndex.y};
-    }else{
-     if(lastNavPoint){const mx=navIndex.x-lastNavPoint.x,my=navIndex.y-lastNavPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
-     lastNavPoint={x:navIndex.x,y:navIndex.y};
-    }
-    const pinch=Math.hypot(index.x-thumb.x,index.y-thumb.y);
-    // The selection hand raycasts its index fingertip against filesystem nodes.
-    ctrl.pointer.set(index.x*2-1,-(index.y*2-1));
-    ctrl.ray.setFromCamera(ctrl.pointer,ctrl.camera);
+    const navIndex=navHand[8],index=selectHand[8],thumb=selectHand[4];
+    const pinches=hands.map(hand=>Math.hypot(hand[8].x-hand[4].x,hand[8].y-hand[4].y)<.075);
+    setHandPoses(hands.map(hand=>hand.map(p=>({x:p.x,y:p.y}))));setPinchStates(pinches);
+    if(lastNavPoint){const mx=navIndex.x-lastNavPoint.x,my=navIndex.y-lastNavPoint.y;ctrl.group.rotation.y-=Math.abs(mx)<.002?0:mx*2.35;ctrl.group.rotation.x+=Math.abs(my)<.002?0:my*2.05}
+    lastNavPoint={x:navIndex.x,y:navIndex.y};
+    const pinch=Math.hypot(index.x-thumb.x,index.y-thumb.y),selecting=pinch<.075;
+    ctrl.pointer.set(index.x*2-1,-(index.y*2-1));ctrl.ray.setFromCamera(ctrl.pointer,ctrl.camera);
     const hit=ctrl.ray.intersectObjects(ctrl.nodes,false)[0]?.object||null;
-    if(hit!==hovered){
-     if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1)}
-     hovered=hit;
-     if(hovered){hovered.material.emissive.setHex(0x55eaff);hovered.material.emissiveIntensity=1.65;hovered.scale.setScalar(1.3);setPointedName(hovered.userData.entry.name||hovered.userData.entry.path.split(/[\\/]/).pop())}
-     else setPointedName('');
-    }
-    const selecting=pinch<.075;
-    if(selecting&&!wasPinching&&hit){
-     const entry=hit.userData.entry;
-     setGestureStatus('SELECTED · '+(entry.name||entry.path.split(/[\\/]/).pop()));
-     if(entry.kind==='directory')ctrl.onEnter(entry.path);else ctrl.onOpen(entry.path);
-    }
+    if(hit!==hovered){if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1)}hovered=hit;if(hovered){hovered.material.emissive.setHex(0x55eaff);hovered.material.emissiveIntensity=1.65;hovered.scale.setScalar(1.3);setPointedName(hovered.userData.entry.name||hovered.userData.entry.path.split(/[\\/]/).pop())}else setPointedName('')}
+    if(selecting&&!wasPinching&&hit){const entry=hit.userData.entry;setGestureStatus('PINCH TOUCH · '+(entry.name||entry.path.split(/[\\/]/).pop()));if(entry.kind==='directory')ctrl.onEnter(entry.path);else ctrl.onOpen(entry.path)}
     wasPinching=selecting;
-    if(hands.length>1){
-     if(hit&&!selecting)setGestureStatus('TWO-HAND MODE · LEFT PINCH TO OPEN');
-     else if(!hit&&!selecting)setGestureStatus('RIGHT HAND NAVIGATES · LEFT HAND POINTS');
-    }else if(pinch>=.075&&pinch<.2){
-     const target=THREE.MathUtils.clamp(9+(pinch-.075)/.125*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH · ZOOM CONTROL');
-    }else if(hit&&!selecting)setGestureStatus('TARGET LOCK · PINCH TO OPEN');
-    else if(!hit&&!selecting)setGestureStatus('HAND TRACKED · POINT AT A NODE')
+    if(hands.length>1){if(pinches.some(Boolean))setGestureStatus('PINCH DETECTED · '+(hit?'TARGET '+(hit.userData.entry.name||hit.userData.entry.path.split(/[\\/]/).pop()):'MOVE FINGERTIP TO A NODE'));else if(hit)setGestureStatus('FINGERTIP ON TARGET · PINCH TO OPEN');else setGestureStatus('TWO HANDS TRACKED · MOVE INDEX FINGER TO TARGET')}
+    else if(pinch>=.075&&pinch<.2){const target=THREE.MathUtils.clamp(9+(pinch-.075)/.125*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH DISTANCE · ZOOM')}
+    else if(hit)setGestureStatus(selecting?'PINCH TOUCH · OPENING':'FINGERTIP ON TARGET · PINCH TO OPEN');else setGestureStatus(selecting?'PINCH DETECTED':'HAND TRACKED · POINT AT A NODE')
    };
    frame=requestAnimationFrame(loop);
-  }catch(e){setGestureStatus(e?.name==='NotAllowedError'?'Camera permission denied':'Hand tracking could not start');setGestureOn(false)}}
+  }catch(e){console.error('Jarvis hand control startup failed:',e);setGestureStatus(e?.name==='NotAllowedError'?'CAMERA PERMISSION DENIED':'TRACKER STARTUP FAILED · '+(e?.message||'CHECK CONSOLE'))}}
   start();
-  return()=>{stopped=true;cancelAnimationFrame(frame);detector?.close();stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null;setHandPose(null);setPointedName('')};
+  return()=>{stopped=true;cancelAnimationFrame(frame);detector?.close();stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null;setHandPoses([]);setPinchStates([]);setPointedName('')};
  },[gestureOn]);
  return <div className="galaxy" ref={mount}>
   <div className="galaxy-topline"><span><i/> HOLOGRAPHIC FILESPACE</span><button className={gestureOn?'gesture active':'gesture'} onClick={()=>setGestureOn(v=>!v)}>{gestureOn?'Disable hand control':'Enable hand control'}</button></div>
   <div className="hint">Drag to rotate · Scroll to zoom · Double-click a node</div>
-  {gestureOn&&handPose&&<svg className="hand-hologram" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
-   {[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]].map(([a,b],i)=><line key={i} x1={handPose[a].x*100} y1={handPose[a].y*100} x2={handPose[b].x*100} y2={handPose[b].y*100}/>)}
-   {handPose.map((p,i)=><circle key={i} className={i===8?'hand-tip':i===4?'hand-thumb':'hand-joint'} cx={p.x*100} cy={p.y*100} r={i===8||i===4?1.35:.65}/>)}
-   <circle className="hand-target" cx={handPose[8].x*100} cy={handPose[8].y*100} r="4"/>
+  {gestureOn&&<svg className="hand-hologram" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+   {handPoses.map((pose,handIndex)=><g key={handIndex} className={pinchStates[handIndex]?'skeleton-hand pinching':'skeleton-hand'}>
+    {[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]].map(([a,b],i)=><line key={i} x1={pose[a].x*100} y1={pose[a].y*100} x2={pose[b].x*100} y2={pose[b].y*100}/>)}
+    {pose.map((p,i)=><circle key={i} className={i===8?'hand-tip':i===4?'hand-thumb':'hand-joint'} cx={p.x*100} cy={p.y*100} r={i===8||i===4?1.05:.58}/>)}
+    <line className="pinch-link" x1={pose[4].x*100} y1={pose[4].y*100} x2={pose[8].x*100} y2={pose[8].y*100}/>
+    <circle className="hand-target" cx={pose[8].x*100} cy={pose[8].y*100} r={pinchStates[handIndex]?3.1:2.1}/>
+   </g>)}
   </svg>}
-  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>{pointedName?'Target: '+pointedName:handPose?'Point at a node · Pinch to open':'Camera runs only while hand control is enabled.'}</small></div><video ref={video} muted playsInline/></div>}
+  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>{pointedName?'Target: '+pointedName:handPoses.length?handPoses.length+' hand'+(handPoses.length===1?'':'s')+' tracked · cyan skeleton follows your fingers':'Waiting for hands · camera stays local and hidden'}</small></div><video ref={video} muted playsInline/></div>}
  </div>
 }
 export default function App(){const[health,setHealth]=useState(null),[roots,setRoots]=useState([]),[apps,setApps]=useState([]),[current,setCurrent]=useState(''),[entries,setEntries]=useState([]),[message,setMessage]=useState(''),[reply,setReply]=useState('Awaiting your instruction.'),[busy,setBusy]=useState(false),[listening,setListening]=useState(false),[notesOpen,setNotesOpen]=useState(false),[notes,setNotes]=useState([]),[note,setNote]=useState(''),[weather,setWeather]=useState(null);const rec=useRef(null);
