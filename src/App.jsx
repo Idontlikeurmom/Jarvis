@@ -47,10 +47,10 @@ function Galaxy({entries,onEnter,onOpen}){
     if(!hand||!ctrl.group){lastPoint=null;setGestureStatus('Show one hand to control the galaxy');return}
     const index=hand[8],thumb=hand[4],wrist=hand[0],middle=hand[9];
     const dx=index.x-.5,dy=index.y-.5;
-    if(lastPoint){const mx=index.x-lastPoint.x,my=index.y-lastPoint.y;ctrl.group.rotation.y-=mx*3.1;ctrl.group.rotation.x+=my*2.7}
+    if(lastPoint){const mx=index.x-lastPoint.x,my=index.y-lastPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
     lastPoint={x:index.x,y:index.y};
     const pinch=Math.hypot(index.x-thumb.x,index.y-thumb.y);
-    if(pinch<.19){ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,THREE.MathUtils.clamp(9+(pinch/.19)*15,9,24),.22);setGestureStatus('PINCH · ZOOM CONTROL')}
+    if(pinch<.2){const target=THREE.MathUtils.clamp(9+(pinch/.2)*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH · ZOOM CONTROL')}
     else{setGestureStatus('HAND TRACKED · MOVE TO ROTATE')}
    };
    frame=requestAnimationFrame(loop);
