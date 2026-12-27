@@ -59,3 +59,6 @@ footer{position:relative;z-index:1;border-top-color:var(--line);background:#050a
 .hand-hologram .hand-thumb{fill:#8beaff;stroke:#38cfff;stroke-width:.22;vector-effect:non-scaling-stroke}
 .hand-hologram .hand-target{fill:none;stroke:#a8f3ff;stroke-width:.24;stroke-dasharray:1.2 1;opacity:.85;vector-effect:non-scaling-stroke;animation:handTargetPulse 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes handTargetPulse{50%{opacity:.3;stroke-width:.12;transform:scale(1.35)}}
+
+/* Dual-hand landmark skeleton */
+.hand-hologram{z-index:4;filter:drop-shadow(0 0 7px #36d8ff99);opacity:1}.hand-hologram .skeleton-hand line{stroke:#70eaff;stroke-width:.38;stroke-linecap:round;opacity:.88;vector-effect:non-scaling-stroke}.hand-hologram .skeleton-hand .pinch-link{stroke:#fff;stroke-width:.55;opacity:.95}.hand-hologram .skeleton-hand.pinching line{stroke:#a8f7ff;opacity:1}.hand-hologram .skeleton-hand.pinching .hand-target{stroke:#fff;fill:#55ddff33;stroke-width:.38}.gesture-status{z-index:5}.galaxy:has(.hand-hologram) .hint{display:none}
