@@ -49,3 +49,13 @@ footer{position:relative;z-index:1;border-top-color:var(--line);background:#050a
 @media(max-width:560px){.galaxy-topline>span{font-size:7px}.gesture{font-size:8px;padding:7px 9px}.gesture-status{left:10px;right:10px;justify-content:center;bottom:10px}.desktop{padding:14px;border-radius:17px}.layout aside{border-radius:17px}}
 
 .gesture-status>div{display:flex;flex-direction:column;gap:3px}.gesture-status b{font:inherit;font-weight:500}.gesture-status small{font:8px 'DM Mono';letter-spacing:0;color:#6f9bb2}
+
+
+/* LIVE HAND-LANDMARK HOLOGRAM */
+.hand-hologram{position:absolute;z-index:2;inset:0;width:100%;height:100%;pointer-events:none;overflow:visible;filter:drop-shadow(0 0 5px #36d8ff88);opacity:.92}
+.hand-hologram line{stroke:#65e5ff;stroke-width:.34;stroke-linecap:round;opacity:.76;vector-effect:non-scaling-stroke}
+.hand-hologram .hand-joint{fill:#b8f5ff;stroke:#42cfff;stroke-width:.18;vector-effect:non-scaling-stroke}
+.hand-hologram .hand-tip{fill:#fff;stroke:#50e5ff;stroke-width:.3;filter:drop-shadow(0 0 4px #51e4ff);vector-effect:non-scaling-stroke}
+.hand-hologram .hand-thumb{fill:#8beaff;stroke:#38cfff;stroke-width:.22;vector-effect:non-scaling-stroke}
+.hand-hologram .hand-target{fill:none;stroke:#a8f3ff;stroke-width:.24;stroke-dasharray:1.2 1;opacity:.85;vector-effect:non-scaling-stroke;animation:handTargetPulse 1.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes handTargetPulse{50%{opacity:.3;stroke-width:.12;transform:scale(1.35)}}
