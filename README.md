@@ -1,6 +1,6 @@
 # J.A.R.V.I.S. — Local Assistant
 
-A local-first personal assistant with voice interaction, text-to-speech, notes, and a 3D filesystem explorer.
+A local-first personal assistant with Gemini-powered microphone transcription, Fish Audio text-to-speech, notes, and a 3D filesystem explorer.
 
 ## Project rules
 
@@ -26,7 +26,7 @@ FISHAUDIO_API_KEY=
 JARVIS_PORT=2310
 ```
 
-- `GEMINI_API_KEY`: your Gemini API key.
+- `GEMINI_API_KEY`: your Gemini API key. Also used to transcribe microphone recordings through the local server.
 - `JARVIS_CITY`: city used for weather, local time, and location-aware features.
 - `JARVIS_SUPABASE_URL`: your Supabase project URL.
 - `JARVIS_SUPABASE_PUBLIC_KEY`: your Supabase public/anon key. Configure Supabase Row Level Security policies.
@@ -55,6 +55,13 @@ Approved apps appear in the **APPROVED APPS** row. You can also say or type `ope
 - Folders navigate inside Jarvis; files use the configured local file opener. Release your pinch after selecting before pinching again.
 - You can still use mouse drag, scroll, and double-click. Disable hand control to stop the camera.
 - Hand landmarks are processed in your browser; the app does not send webcam video to the Jarvis server.
+
+## Voice input
+
+- Voice input records from your microphone using the browser MediaRecorder API, then sends the recording to the local Jarvis server for transcription with your configured Gemini API key.
+- The browser's online SpeechRecognition service is not used, avoiding its intermittent `network` errors.
+- Recordings are processed by Gemini for transcription; use the microphone button or Insert to start/stop continuous-mode recording, and Home to record one prompt.
+- Microphone access is requested only when voice input is started. Audio is not stored by Jarvis.
 
 ## Install and run
 
