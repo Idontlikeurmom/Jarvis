@@ -66,7 +66,7 @@ app.post('/api/assistant/transcribe',route(async(q,s)=>{
  if(bytes.length>12*1024*1024)return s.status(413).json({error:'Recording is too large. Keep voice prompts under about 2 minutes.'});
  const model='gemini-2.5-flash';
  const url='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(process.env.GEMINI_API_KEY);
- const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Transcribe the spoken words in this audio accurately. Return only the transcription, with no commentary. If no intelligible speech is present, return an empty string.'},{inlineData:{mimeType,data:bytes.toString('base64')}}]}],generationConfig:{temperature:0}})});
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Transcribe the spoken words in this audio accurately. Return only the transcription, with no commentary. If no intelligible speech is present, return an empty string.'},{inline_data:{mime_type:mimeType,data:bytes.toString('base64')}}]}],generationConfig:{temperature:0}})});
  const data=await response.json();if(!response.ok)return s.status(response.status).json({error:data?.error?.message||'Gemini audio transcription failed.'});
  const transcript=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||'';
  s.json({transcript});
