@@ -49,9 +49,9 @@ Approved apps appear in the **APPROVED APPS** row. You can also say or type `ope
 ## Holographic desktop controls
 
 - Enable **hand control** and allow camera access to use hand gestures.
-- Point your index finger at a galaxy node to highlight it.
-- Bring your thumb and index fingertip close together (pinch) to open the highlighted folder or file. Folders navigate inside Jarvis; files use the configured local file opener.
-- Use a wider pinch distance to control zoom; release your pinch to stop zooming.
+- With one hand, point your index finger at a galaxy node to highlight it, pinch to open it, and use a medium pinch distance to control zoom.
+- With two hands, move your right index finger to rotate the galaxy while your left index finger points at a node; pinch with the left hand to open the highlighted folder or file.
+- Folders navigate inside Jarvis; files use the configured local file opener. Release your pinch after selecting before pinching again.
 - You can still use mouse drag, scroll, and double-click. Disable hand control to stop the camera.
 - Hand landmarks are processed in your browser; the app does not send webcam video to the Jarvis server.
 
