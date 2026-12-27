@@ -61,7 +61,7 @@ function Galaxy({entries,onEnter,onOpen}){
  return <div className="galaxy" ref={mount}>
   <div className="galaxy-topline"><span><i/> HOLOGRAPHIC FILESPACE</span><button className={gestureOn?'gesture active':'gesture'} onClick={()=>setGestureOn(v=>!v)}>{gestureOn?'Disable hand control':'Enable hand control'}</button></div>
   <div className="hint">Drag to rotate · Scroll to zoom · Double-click a node</div>
-  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/>{gestureStatus}<video ref={video} muted playsInline/></div>}
+  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>Camera runs only while hand control is enabled.</small></div><video ref={video} muted playsInline/></div>}
  </div>
 }
 export default function App(){const[health,setHealth]=useState(null),[roots,setRoots]=useState([]),[apps,setApps]=useState([]),[current,setCurrent]=useState(''),[entries,setEntries]=useState([]),[message,setMessage]=useState(''),[reply,setReply]=useState('Awaiting your instruction.'),[busy,setBusy]=useState(false),[listening,setListening]=useState(false),[notesOpen,setNotesOpen]=useState(false),[notes,setNotes]=useState([]),[note,setNote]=useState(''),[weather,setWeather]=useState(null);const rec=useRef(null);
