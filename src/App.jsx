@@ -2,7 +2,7 @@ import{useEffect,useRef,useState}from'react';
 import*as THREE from'three';
 import{Activity,AudioLines,ChevronLeft,Folder,FolderOpen,Mic,MicOff,Plus,Send,Settings2,Sparkles,CloudSun,Clock3,X,File}from'lucide-react';
 function Galaxy({entries,onEnter,onOpen}){
- const mount=useRef(null),video=useRef(null),control=useRef({}),[gestureOn,setGestureOn]=useState(false),[gestureStatus,setGestureStatus]=useState('Camera off'),[handPose,setHandPose]=useState(null);
+ const mount=useRef(null),video=useRef(null),control=useRef({}),[gestureOn,setGestureOn]=useState(false),[gestureStatus,setGestureStatus]=useState('Camera off'),[handPose,setHandPose]=useState(null),[pointedName,setPointedName]=useState('');
  useEffect(()=>{
   if(!mount.current)return;
   const scene=new THREE.Scene();scene.background=new THREE.Color('#050914');
@@ -12,7 +12,7 @@ function Galaxy({entries,onEnter,onOpen}){
   const group=new THREE.Group();scene.add(group);const nodes=[];
   const count=Math.max(entries.length,1);
   entries.forEach((entry,i)=>{const a=i/count*Math.PI*2,r=4+(i%3)*.35,x=Math.cos(a)*r,y=Math.sin(a)*r*.72,col=entry.kind==='directory'?0x43caff:0xa8bdd2;
-   const mesh=new THREE.Mesh(new THREE.SphereGeometry(entry.kind==='directory'?.56:.29,28,20),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.42,metalness:.5,roughness:.27}));mesh.position.set(x,y,0);mesh.userData.entry=entry;group.add(mesh);nodes.push(mesh);
+   const mesh=new THREE.Mesh(new THREE.SphereGeometry(entry.kind==='directory'?.56:.29,28,20),new THREE.MeshStandardMaterial({color:col,emissive:col,emissiveIntensity:.42,metalness:.5,roughness:.27}));mesh.position.set(x,y,0);mesh.userData.entry=entry;mesh.userData.baseGlow=.42;group.add(mesh);nodes.push(mesh);
    const ring=new THREE.Mesh(new THREE.TorusGeometry(entry.kind==='directory'?.78:.43,.014,8,56),new THREE.MeshBasicMaterial({color:col,transparent:true,opacity:.58}));ring.position.copy(mesh.position);group.add(ring);
    group.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(),new THREE.Vector3(x,y,0)]),new THREE.LineBasicMaterial({color:0x17658c,transparent:true,opacity:.48})));
   });
@@ -30,7 +30,7 @@ function Galaxy({entries,onEnter,onOpen}){
   return()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize);window.removeEventListener('pointerup',up);window.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('dblclick',dbl);renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('wheel',wheel);renderer.dispose();mount.current?.removeChild(renderer.domElement);control.current={}};
  },[entries,onEnter,onOpen]);
  useEffect(()=>{
-  if(!gestureOn)return;let stream=null,detector=null,frame=0,lastTime=0,lastPoint=null,active=false,stopped=false;
+  if(!gestureOn)return;let stream=null,detector=null,frame=0,lastTime=0,lastPoint=null,wasPinching=false,hovered=null,stopped=false;
   async function start(){try{
    setGestureStatus('Requesting camera…');
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
@@ -44,20 +44,38 @@ function Galaxy({entries,onEnter,onOpen}){
     if(stopped)return;frame=requestAnimationFrame(loop);
     if(!video.current||video.current.readyState<2||now-lastTime<32)return;lastTime=now;
     const result=detector.detectForVideo(video.current,now),hand=result.landmarks?.[0],ctrl=control.current;
-    if(!hand||!ctrl.group){lastPoint=null;setHandPose(null);setGestureStatus('Show one hand to control the galaxy');return}
+    if(!hand||!ctrl.group){lastPoint=null;wasPinching=false;if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1);hovered=null}setPointedName('');setHandPose(null);setPointedName('');setGestureStatus('Show one hand to control the galaxy');return}
     const index=hand[8],thumb=hand[4];
     setHandPose(hand.map(p=>({x:p.x,y:p.y})));
     const dx=index.x-.5,dy=index.y-.5;
     if(lastPoint){const mx=index.x-lastPoint.x,my=index.y-lastPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
     lastPoint={x:index.x,y:index.y};
     const pinch=Math.hypot(index.x-thumb.x,index.y-thumb.y);
-    if(pinch<.2){const target=THREE.MathUtils.clamp(9+(pinch/.2)*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH · ZOOM CONTROL')}
-    else{setGestureStatus('HAND TRACKED · MOVE TO ROTATE')}
+    // Point with the index finger to raycast a filesystem node.
+    ctrl.pointer.set(index.x*2-1,-(index.y*2-1));
+    ctrl.ray.setFromCamera(ctrl.pointer,ctrl.camera);
+    const hit=ctrl.ray.intersectObjects(ctrl.nodes,false)[0]?.object||null;
+    if(hit!==hovered){
+     if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1)}
+     hovered=hit;
+     if(hovered){hovered.material.emissive.setHex(0x55eaff);hovered.material.emissiveIntensity=1.65;hovered.scale.setScalar(1.3);setPointedName(hovered.userData.entry.name||hovered.userData.entry.path.split(/[\\/]/).pop())}
+     else setPointedName('');
+    }
+    const selecting=pinch<.075;
+    if(selecting&&!wasPinching&&hit){
+     const entry=hit.userData.entry;
+     setGestureStatus('SELECTED · '+(entry.name||entry.path.split(/[\\/]/).pop()));
+     if(entry.kind==='directory')ctrl.onEnter(entry.path);else ctrl.onOpen(entry.path);
+    }
+    wasPinching=selecting;
+    if(pinch>=.075&&pinch<.2){const target=THREE.MathUtils.clamp(9+(pinch-.075)/.125*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH · ZOOM CONTROL')}
+    else if(hit&&!selecting){setGestureStatus('TARGET LOCK · PINCH TO OPEN')}
+    else if(!hit&&!selecting){setGestureStatus('HAND TRACKED · POINT AT A NODE')}
    };
    frame=requestAnimationFrame(loop);
   }catch(e){setGestureStatus(e?.name==='NotAllowedError'?'Camera permission denied':'Hand tracking could not start');setGestureOn(false)}}
   start();
-  return()=>{stopped=true;cancelAnimationFrame(frame);detector?.close();stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null;setHandPose(null)};
+  return()=>{stopped=true;cancelAnimationFrame(frame);detector?.close();stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null;setHandPose(null);setPointedName('')};
  },[gestureOn]);
  return <div className="galaxy" ref={mount}>
   <div className="galaxy-topline"><span><i/> HOLOGRAPHIC FILESPACE</span><button className={gestureOn?'gesture active':'gesture'} onClick={()=>setGestureOn(v=>!v)}>{gestureOn?'Disable hand control':'Enable hand control'}</button></div>
@@ -67,7 +85,7 @@ function Galaxy({entries,onEnter,onOpen}){
    {handPose.map((p,i)=><circle key={i} className={i===8?'hand-tip':i===4?'hand-thumb':'hand-joint'} cx={p.x*100} cy={p.y*100} r={i===8||i===4?1.35:.65}/>)}
    <circle className="hand-target" cx={handPose[8].x*100} cy={handPose[8].y*100} r="4"/>
   </svg>}
-  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>{handPose?'Move your index finger · Pinch to zoom':'Camera runs only while hand control is enabled.'}</small></div><video ref={video} muted playsInline/></div>}
+  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>{pointedName?'Target: '+pointedName:handPose?'Point at a node · Pinch to open':'Camera runs only while hand control is enabled.'}</small></div><video ref={video} muted playsInline/></div>}
  </div>
 }
 export default function App(){const[health,setHealth]=useState(null),[roots,setRoots]=useState([]),[apps,setApps]=useState([]),[current,setCurrent]=useState(''),[entries,setEntries]=useState([]),[message,setMessage]=useState(''),[reply,setReply]=useState('Awaiting your instruction.'),[busy,setBusy]=useState(false),[listening,setListening]=useState(false),[notesOpen,setNotesOpen]=useState(false),[notes,setNotes]=useState([]),[note,setNote]=useState(''),[weather,setWeather]=useState(null);const rec=useRef(null);
