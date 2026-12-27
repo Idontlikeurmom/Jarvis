@@ -38,6 +38,14 @@ Optional local settings:
 - `FS_ALLOWED_ROOTS`: comma-separated filesystem roots Jarvis may browse.
 - `APP_ALLOWLIST_JSON`: JSON map of approved application names to executable paths.
 
+Example Windows app allowlist (edit paths for your installation):
+
+```env
+APP_ALLOWLIST_JSON={"notepad":"C:\\\\Windows\\\\System32\\\\notepad.exe","calculator":"C:\\\\Windows\\\\System32\\\\calc.exe"}
+```
+
+Approved apps appear in the **APPROVED APPS** row. You can also say or type `open app notepad`. Jarvis will refuse apps that are not in your allowlist; it does not execute arbitrary shell commands.
+
 ## Install and run
 
 Requirements: Windows 10/11, Node.js 20+, and npm.
