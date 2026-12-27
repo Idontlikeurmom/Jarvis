@@ -30,7 +30,7 @@ function Galaxy({entries,onEnter,onOpen}){
   return()=>{cancelAnimationFrame(frame);window.removeEventListener('resize',resize);window.removeEventListener('pointerup',up);window.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('dblclick',dbl);renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('wheel',wheel);renderer.dispose();mount.current?.removeChild(renderer.domElement);control.current={}};
  },[entries,onEnter,onOpen]);
  useEffect(()=>{
-  if(!gestureOn)return;let stream=null,detector=null,frame=0,lastTime=0,lastPoint=null,wasPinching=false,hovered=null,stopped=false;
+  if(!gestureOn)return;let stream=null,detector=null,frame=0,lastTime=0,lastNavPoint=null,wasPinching=false,hovered=null,stopped=false;
   async function start(){try{
    setGestureStatus('Requesting camera…');
    stream=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:{ideal:640},height:{ideal:480}},audio:false});
@@ -38,20 +38,32 @@ function Galaxy({entries,onEnter,onOpen}){
    if(video.current){video.current.srcObject=stream;await video.current.play()}
    const vision=await import('@mediapipe/tasks-vision');
    const fileset=await vision.FilesetResolver.forVisionTasks('https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.22/wasm');
-   detector=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:1,minHandDetectionConfidence:.58,minHandPresenceConfidence:.55,minTrackingConfidence:.55});
-   setGestureStatus('Show one hand to control the galaxy');
+   detector=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:'https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task',delegate:'GPU'},runningMode:'VIDEO',numHands:2,minHandDetectionConfidence:.58,minHandPresenceConfidence:.55,minTrackingConfidence:.55});
+   setGestureStatus('Show one or two hands to control the galaxy');
    const loop=now=>{
     if(stopped)return;frame=requestAnimationFrame(loop);
     if(!video.current||video.current.readyState<2||now-lastTime<32)return;lastTime=now;
-    const result=detector.detectForVideo(video.current,now),hand=result.landmarks?.[0],ctrl=control.current;
-    if(!hand||!ctrl.group){lastPoint=null;wasPinching=false;if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1);hovered=null}setPointedName('');setHandPose(null);setPointedName('');setGestureStatus('Show one hand to control the galaxy');return}
-    const index=hand[8],thumb=hand[4];
-    setHandPose(hand.map(p=>({x:p.x,y:p.y})));
-    const dx=index.x-.5,dy=index.y-.5;
-    if(lastPoint){const mx=index.x-lastPoint.x,my=index.y-lastPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
-    lastPoint={x:index.x,y:index.y};
+    const result=detector.detectForVideo(video.current,now),hands=result.landmarks||[],labels=result.handedness||[],ctrl=control.current;
+    if(!hands.length||!ctrl.group){lastNavPoint=null;wasPinching=false;if(hovered){hovered.material.emissiveIntensity=hovered.userData.baseGlow??.42;hovered.scale.setScalar(1);hovered=null}setPointedName('');setHandPose(null);setGestureStatus('Show one or two hands to control the galaxy');return}
+    const labelAt=i=>labels[i]?.[0]?.categoryName||labels[i]?.[0]?.category_name||'';
+    const rightIndex=hands.findIndex((_,i)=>labelAt(i)==='Right');
+    const leftIndex=hands.findIndex((_,i)=>labelAt(i)==='Left');
+    // With two hands, the right hand navigates and the left hand points/selects.
+    // With one hand, keep the original combined controls available.
+    const navHand=hands.length>1?(rightIndex>=0?hands[rightIndex]:hands[0]):hands[0];
+    const selectHand=hands.length>1?(leftIndex>=0?hands[leftIndex]:hands.find((_,i)=>i!==(rightIndex>=0?rightIndex:0))||hands[0]):hands[0];
+    const navIndex=navHand[8];
+    const index=selectHand[8],thumb=selectHand[4];
+    setHandPose(selectHand.map(p=>({x:p.x,y:p.y})));
+    if(hands.length>1){
+     if(lastNavPoint){const mx=navIndex.x-lastNavPoint.x,my=navIndex.y-lastNavPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
+     lastNavPoint={x:navIndex.x,y:navIndex.y};
+    }else{
+     if(lastNavPoint){const mx=navIndex.x-lastNavPoint.x,my=navIndex.y-lastNavPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
+     lastNavPoint={x:navIndex.x,y:navIndex.y};
+    }
     const pinch=Math.hypot(index.x-thumb.x,index.y-thumb.y);
-    // Point with the index finger to raycast a filesystem node.
+    // The selection hand raycasts its index fingertip against filesystem nodes.
     ctrl.pointer.set(index.x*2-1,-(index.y*2-1));
     ctrl.ray.setFromCamera(ctrl.pointer,ctrl.camera);
     const hit=ctrl.ray.intersectObjects(ctrl.nodes,false)[0]?.object||null;
@@ -68,9 +80,13 @@ function Galaxy({entries,onEnter,onOpen}){
      if(entry.kind==='directory')ctrl.onEnter(entry.path);else ctrl.onOpen(entry.path);
     }
     wasPinching=selecting;
-    if(pinch>=.075&&pinch<.2){const target=THREE.MathUtils.clamp(9+(pinch-.075)/.125*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH · ZOOM CONTROL')}
-    else if(hit&&!selecting){setGestureStatus('TARGET LOCK · PINCH TO OPEN')}
-    else if(!hit&&!selecting){setGestureStatus('HAND TRACKED · POINT AT A NODE')}
+    if(hands.length>1){
+     if(hit&&!selecting)setGestureStatus('TWO-HAND MODE · LEFT PINCH TO OPEN');
+     else if(!hit&&!selecting)setGestureStatus('RIGHT HAND NAVIGATES · LEFT HAND POINTS');
+    }else if(pinch>=.075&&pinch<.2){
+     const target=THREE.MathUtils.clamp(9+(pinch-.075)/.125*15,9,24);ctrl.camera.position.z=THREE.MathUtils.lerp(ctrl.camera.position.z,target,.16);setGestureStatus('PINCH · ZOOM CONTROL');
+    }else if(hit&&!selecting)setGestureStatus('TARGET LOCK · PINCH TO OPEN');
+    else if(!hit&&!selecting)setGestureStatus('HAND TRACKED · POINT AT A NODE')
    };
    frame=requestAnimationFrame(loop);
   }catch(e){setGestureStatus(e?.name==='NotAllowedError'?'Camera permission denied':'Hand tracking could not start');setGestureOn(false)}}
