@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 const app=express();
 const PORT=Number(process.env.JARVIS_PORT||2310);
 const projectRoot=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
-app.use(express.json({limit:'1mb'}));
+app.use(express.json({limit:'20mb'}));
 
 const defaultRoots=['Desktop','Documents','Downloads'].map(n=>path.join(os.homedir(),n));
 const configuredRoots=(process.env.FS_ALLOWED_ROOTS||'').split(',').map(s=>s.trim()).filter(Boolean);
@@ -55,6 +55,22 @@ app.post('/api/apps/open',(q,s)=>{
  if(typeof executable!=='string'||!executable)return s.status(403).json({error:'Application is not approved in APP_ALLOWLIST_JSON.'});
  const child=spawn(executable,[],{detached:true,stdio:'ignore',windowsHide:true});child.unref();s.json({ok:true});
 });
+app.post('/api/assistant/transcribe',route(async(q,s)=>{
+ const audio=String(q.body?.audio||'');const mimeType=String(q.body?.mimeType||'audio/webm');
+ if(!audio)return s.status(400).json({error:'Audio recording is empty.'});
+ if(!process.env.GEMINI_API_KEY)return s.status(503).json({error:'Add your GEMINI_API_KEY to the local .env file to use voice transcription.'});
+ const allowed=['audio/webm','audio/ogg','audio/mp4','audio/mpeg','audio/wav'];
+ if(!allowed.some(type=>mimeType.toLowerCase().startsWith(type)))return s.status(415).json({error:'Unsupported recording format: '+mimeType});
+ const bytes=Buffer.from(audio,'base64');
+ if(!bytes.length)return s.status(400).json({error:'Audio recording could not be decoded.'});
+ if(bytes.length>12*1024*1024)return s.status(413).json({error:'Recording is too large. Keep voice prompts under about 2 minutes.'});
+ const model='gemini-2.5-flash';
+ const url='https://generativelanguage.googleapis.com/v1beta/models/'+model+':generateContent?key='+encodeURIComponent(process.env.GEMINI_API_KEY);
+ const response=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({contents:[{parts:[{text:'Transcribe the spoken words in this audio accurately. Return only the transcription, with no commentary. If no intelligible speech is present, return an empty string.'},{inlineData:{mimeType,data:bytes.toString('base64')}}]}],generationConfig:{temperature:0}})});
+ const data=await response.json();if(!response.ok)return s.status(response.status).json({error:data?.error?.message||'Gemini audio transcription failed.'});
+ const transcript=data.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim()||'';
+ s.json({transcript});
+}));
 app.post('/api/assistant/chat',route(async(q,s)=>{
  const message=String(q.body?.message||'').trim();if(!message)return s.status(400).json({error:'Message is required.'});
  if(!process.env.GEMINI_API_KEY)return s.status(503).json({error:'Add your GEMINI_API_KEY to the local .env file.'});
