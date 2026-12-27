@@ -82,10 +82,15 @@ app.get('/api/weather',route(async(_q,s)=>{
  const wr=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+place.latitude+'&longitude='+place.longitude+'&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto');
  const wd=await wr.json();s.json({city:place.name,country:place.country,current:wd.current});
 }));
-app.get('/api/time',(_q,s)=>{
- const city=process.env.JARVIS_CITY;
- s.json({city:city||null,serverTime:new Date().toISOString(),timezone:Intl.DateTimeFormat().resolvedOptions().timeZone});
-});
+app.get('/api/time',route(async(_q,s)=>{
+ const city=String(process.env.JARVIS_CITY||'').trim();
+ if(!city)return s.json({city:null,time:new Date().toLocaleTimeString(),timeZone:Intl.DateTimeFormat().resolvedOptions().timeZone});
+ const geo=await fetch('https://geocoding-api.open-meteo.com/v1/search?name='+encodeURIComponent(city)+'&count=1&language=en&format=json');
+ const data=await geo.json();const place=data.results?.[0];
+ if(!place)return s.status(404).json({error:'Could not find JARVIS_CITY.'});
+ const timeZone=place.timezone||'UTC';
+ s.json({city:place.name,country:place.country,timeZone,time:new Intl.DateTimeFormat('en-GB',{timeZone,hour:'2-digit',minute:'2-digit',second:'2-digit'}).format(new Date())});
+}));
 app.use(express.static(path.join(projectRoot,'dist')));
 app.get('*',(q,s,next)=>{if(q.path.startsWith('/api/'))return next();s.sendFile(path.join(projectRoot,'dist','index.html'),e=>{if(e)s.status(404).send('Run npm run build first.');});});
 app.use((e,_q,s,_n)=>{console.error(e);s.status(e.status||500).json({error:e.message||'Unexpected server error.'});});
