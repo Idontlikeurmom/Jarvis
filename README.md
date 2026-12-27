@@ -1,25 +1,64 @@
-# Jarvis
+# J.A.R.V.I.S. — Local Assistant
 
-A local-first desktop assistant with voice interaction, text-to-speech, notes, and optional computer/file navigation.
+A local-first personal assistant with voice interaction, text-to-speech, notes, and a 3D filesystem explorer.
 
 ## Project rules
 
 - Runs locally on Windows.
 - No Docker.
-- Keep setup straightforward with documented install and start commands.
-- Never commit real credentials, API keys, tokens, or a populated `.env` file.
-- Each user creates their own local `.env` using the required variable names documented by the project.
-- Preserve the existing Gemini, Supabase, and text-to-speech integrations when their code/configuration is added.
-- Support the planned Nemotron integration without hard-coding credentials.
+- Keep installation and startup simple.
+- Every user creates their own local `.env` and enters their own credentials.
+- Never commit `.env`, API keys, tokens, or private credentials.
+- Use only the environment variable names listed below; do not introduce duplicate credential names.
 
-## Getting started
+## Environment setup
 
-Setup instructions will be added once the application framework and dependencies are in place.
+1. Copy the example file: `copy .env.example .env`
+2. Open `.env` and fill in your own values:
 
-## Configuration and secrets
+```env
+GEMINI_API_KEY=
+JARVIS_CITY=
+JARVIS_SUPABASE_URL=
+JARVIS_SUPABASE_PUBLIC_KEY=
+JARVIS_SUPABASE_OWNER_ID=
+FISHAUDIO_API_KEY=
+JARVIS_PORT=2310
+```
 
-Create a local `.env` file and enter your own credentials. Do not share it or commit it. See the configuration documentation (to be added) for the exact variable names.
+- `GEMINI_API_KEY`: your Gemini API key.
+- `JARVIS_CITY`: city used for weather, local time, and location-aware features.
+- `JARVIS_SUPABASE_URL`: your Supabase project URL.
+- `JARVIS_SUPABASE_PUBLIC_KEY`: your Supabase public/anon key. Configure Supabase Row Level Security policies.
+- `JARVIS_SUPABASE_OWNER_ID`: owner/user ID used to scope this Jarvis instance's data.
+- `FISHAUDIO_API_KEY`: your Fish Audio API key for speech generation.
+- `JARVIS_PORT`: local server port; defaults to `2310`.
 
-## Development
+Optional local settings:
+- `FS_ALLOWED_ROOTS`: comma-separated filesystem roots Jarvis may browse.
+- `APP_ALLOWLIST_JSON`: JSON map of approved application names to executable paths.
 
-Contributions should include clear setup instructions and should not require Docker.
+## Install and run
+
+Requirements: Windows 10/11, Node.js 20+, and npm.
+
+```powershell
+npm install
+copy .env.example .env
+# Edit .env and enter your own keys
+npm run dev
+```
+
+Open the local address printed by the app. For a production build, run `npm run build` then `npm start`.
+
+## Security
+
+- `.env` is excluded by `.gitignore`. Do not upload it.
+- Do not put keys in frontend source code or commit history.
+- Keep the server bound to localhost; do not expose it directly to the internet.
+- Supabase must have appropriate Row Level Security policies. A public key is not a substitute for access policies.
+- Filesystem access must be limited to folders explicitly allowed by the user.
+
+## Integration status
+
+The app should use the exact environment names above for Gemini, city-based utilities, Supabase, and Fish Audio. Do not silently substitute providers or invent API endpoints. Preserve existing voice/model settings when the original adapter is available.
