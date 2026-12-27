@@ -51,7 +51,7 @@ app.get('/api/apps/list',(_q,s)=>{
 });
 app.post('/api/apps/open',(q,s)=>{
  let allow={};try{allow=JSON.parse(process.env.APP_ALLOWLIST_JSON||'{}');}catch{}
- const name=String(q.body?.name||'').toLowerCase();const executable=allow[name];
+ const requested=String(q.body?.name||'').trim().toLowerCase();const match=Object.entries(allow).find(([name])=>name.trim().toLowerCase()===requested);const executable=match?.[1];
  if(typeof executable!=='string'||!executable)return s.status(403).json({error:'Application is not approved in APP_ALLOWLIST_JSON.'});
  const child=spawn(executable,[],{detached:true,stdio:'ignore',windowsHide:true});child.unref();s.json({ok:true});
 });
