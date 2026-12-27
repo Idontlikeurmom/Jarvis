@@ -2,7 +2,7 @@ import{useEffect,useRef,useState}from'react';
 import*as THREE from'three';
 import{Activity,AudioLines,ChevronLeft,Folder,FolderOpen,Mic,MicOff,Plus,Send,Settings2,Sparkles,CloudSun,Clock3,X,File}from'lucide-react';
 function Galaxy({entries,onEnter,onOpen}){
- const mount=useRef(null),video=useRef(null),control=useRef({}),[gestureOn,setGestureOn]=useState(false),[gestureStatus,setGestureStatus]=useState('Camera off');
+ const mount=useRef(null),video=useRef(null),control=useRef({}),[gestureOn,setGestureOn]=useState(false),[gestureStatus,setGestureStatus]=useState('Camera off'),[handPose,setHandPose]=useState(null);
  useEffect(()=>{
   if(!mount.current)return;
   const scene=new THREE.Scene();scene.background=new THREE.Color('#050914');
@@ -44,8 +44,9 @@ function Galaxy({entries,onEnter,onOpen}){
     if(stopped)return;frame=requestAnimationFrame(loop);
     if(!video.current||video.current.readyState<2||now-lastTime<32)return;lastTime=now;
     const result=detector.detectForVideo(video.current,now),hand=result.landmarks?.[0],ctrl=control.current;
-    if(!hand||!ctrl.group){lastPoint=null;setGestureStatus('Show one hand to control the galaxy');return}
-    const index=hand[8],thumb=hand[4],wrist=hand[0],middle=hand[9];
+    if(!hand||!ctrl.group){lastPoint=null;setHandPose(null);setGestureStatus('Show one hand to control the galaxy');return}
+    const index=hand[8],thumb=hand[4];
+    setHandPose(hand.map(p=>({x:p.x,y:p.y})));
     const dx=index.x-.5,dy=index.y-.5;
     if(lastPoint){const mx=index.x-lastPoint.x,my=index.y-lastPoint.y;const sx=Math.abs(mx)<.002?0:mx,sy=Math.abs(my)<.002?0:my;ctrl.group.rotation.y-=sx*2.35;ctrl.group.rotation.x+=sy*2.05}
     lastPoint={x:index.x,y:index.y};
@@ -56,12 +57,17 @@ function Galaxy({entries,onEnter,onOpen}){
    frame=requestAnimationFrame(loop);
   }catch(e){setGestureStatus(e?.name==='NotAllowedError'?'Camera permission denied':'Hand tracking could not start');setGestureOn(false)}}
   start();
-  return()=>{stopped=true;cancelAnimationFrame(frame);detector?.close();stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null};
+  return()=>{stopped=true;cancelAnimationFrame(frame);detector?.close();stream?.getTracks().forEach(t=>t.stop());if(video.current)video.current.srcObject=null;setHandPose(null)};
  },[gestureOn]);
  return <div className="galaxy" ref={mount}>
   <div className="galaxy-topline"><span><i/> HOLOGRAPHIC FILESPACE</span><button className={gestureOn?'gesture active':'gesture'} onClick={()=>setGestureOn(v=>!v)}>{gestureOn?'Disable hand control':'Enable hand control'}</button></div>
   <div className="hint">Drag to rotate · Scroll to zoom · Double-click a node</div>
-  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>Camera runs only while hand control is enabled.</small></div><video ref={video} muted playsInline/></div>}
+  {gestureOn&&handPose&&<svg className="hand-hologram" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+   {[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]].map(([a,b],i)=><line key={i} x1={handPose[a].x*100} y1={handPose[a].y*100} x2={handPose[b].x*100} y2={handPose[b].y*100}/>)}
+   {handPose.map((p,i)=><circle key={i} className={i===8?'hand-tip':i===4?'hand-thumb':'hand-joint'} cx={p.x*100} cy={p.y*100} r={i===8||i===4?1.35:.65}/>)}
+   <circle className="hand-target" cx={handPose[8].x*100} cy={handPose[8].y*100} r="4"/>
+  </svg>}
+  {gestureOn&&<div className="gesture-status"><span className="gesture-pulse"/><div><b>{gestureStatus}</b><small>{handPose?'Move your index finger · Pinch to zoom':'Camera runs only while hand control is enabled.'}</small></div><video ref={video} muted playsInline/></div>}
  </div>
 }
 export default function App(){const[health,setHealth]=useState(null),[roots,setRoots]=useState([]),[apps,setApps]=useState([]),[current,setCurrent]=useState(''),[entries,setEntries]=useState([]),[message,setMessage]=useState(''),[reply,setReply]=useState('Awaiting your instruction.'),[busy,setBusy]=useState(false),[listening,setListening]=useState(false),[notesOpen,setNotesOpen]=useState(false),[notes,setNotes]=useState([]),[note,setNote]=useState(''),[weather,setWeather]=useState(null);const rec=useRef(null);
